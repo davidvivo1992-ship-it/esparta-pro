@@ -239,12 +239,31 @@ function cicleDe(fonts, slot){
   return font[slot] || {};
 }
 
+// El pesatge que es marca a la plantilla arriba tambe a qui te calendari
+// propi. A una setmana programada a part, no: aquella mana sencera. L'app de
+// l'atleta fa el mateix (avui.js): han de coincidir sempre.
+function pesDelPla(fonts, slot, dia){
+  var d = (fonts.plan[slot] || {})[dia];
+  return !!(d && d.pesatge);
+}
+function ambPesDelPla(fonts, slot, dies){
+  var o = {};
+  for (var d = 1; d <= 7; d++){
+    if (!pesDelPla(fonts, slot, d)){ o[d] = dies[d]; continue; }
+    o[d] = { pesatge:true };
+    Object.keys(dies[d] || {}).forEach(function(k){
+      if (k !== 'pesatge') o[d][k] = dies[d][k];
+    });
+  }
+  return o;
+}
+
 // El contingut d'una setmana real, i d'on surt
 function setmanaReal(fonts, dilluns){
   var slot = setmanaCicle(dilluns, fonts.inici, fonts.setmanes);
   if (fonts.datades[dilluns])
     return { dies:fonts.datades[dilluns], font:'data', slot:slot };
-  return { dies:cicleDe(fonts, slot),
+  return { dies:ambPesDelPla(fonts, slot, cicleDe(fonts, slot)),
            font: fonts.teCiclePropi ? 'cicle' : 'plantilla', slot:slot };
 }
 
@@ -503,7 +522,8 @@ function einesEditor(rutines, miss, refresca){
 }
 
 // Casella editable. Muta `val` i crida `refresca` quan cal repintar.
-function cellaEditor(eines, val, etiqueta, refresca, fet){
+// `delPla`: el pesatge d'aquest dia ve de la plantilla i aqui no es pot treure.
+function cellaEditor(eines, val, etiqueta, refresca, fet, delPla){
   var opcionsDia = eines.opcionsDe(val.r);
   var fant = opcionsDia !== eines.opcions;
   var feina = teFeina(val);
@@ -544,14 +564,16 @@ function cellaEditor(eines, val, etiqueta, refresca, fet){
 
   var wp = h('label','display:flex;align-items:center;gap:5px;margin-top:7px;'+
     'font-size:9px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;'+
-    'color:'+(val.p ? C.or : C.apagat)+';cursor:pointer');
+    'color:'+(val.p || delPla ? C.or : C.apagat)+';cursor:'+(delPla ? 'default' : 'pointer'));
   var cb = document.createElement('input');
   cb.type = 'checkbox';
-  cb.checked = !!val.p;
+  cb.checked = !!(val.p || delPla);
+  cb.disabled = !!delPla;
+  if (delPla) wp.title = 'Ve de la plantilla del pla. Per treure\'l, desmarca\'l a «Plans».';
   cb.setAttribute('style','width:14px;height:14px;margin:0;accent-color:'+C.or);
   cb.onchange = function(){ val.p = cb.checked; refresca(); };
   wp.appendChild(cb);
-  wp.appendChild(document.createTextNode('Pesatge'));
+  wp.appendChild(document.createTextNode(delPla ? 'Pesatge · del pla' : 'Pesatge'));
   c.appendChild(wp);
 
   // El que ja s'ha fet aquell dia, per no programar a cegues
@@ -616,7 +638,7 @@ function vistaCicle(zona, a, athleteId, cont, setmanes, fonts, sessions, rutines
     }
     var g = h('div','display:grid;grid-template-columns:repeat(7,1fr);gap:1px;'+
       'background:'+C.vora);
-    var dies = cicleDe(fonts, s);
+    var dies = ambPesDelPla(fonts, s, cicleDe(fonts, s));
     for (var d = 1; d <= 7; d++)
       g.appendChild(cellaLectura(dies[d], DIES_C[d-1], fets[clau(s,d)], false, 'mai'));
     fila.appendChild(g);
@@ -686,7 +708,7 @@ function editorCicle(zona, a, athleteId, cont, setmanes, fonts, fets, rutines){
           // Abans aqui hi havia DIES[d2-1].slice(0,2), que per a tots set dies
           // dona «Di»: les set caselles de la setmana es deien igual.
           g.appendChild(cellaEditor(eines, esb.cicle[setmana][d2], DIES_C[d2-1],
-            pinta, fets[clau(setmana,d2)]));
+            pinta, fets[clau(setmana,d2)], pesDelPla(fonts, setmana, d2)));
         fila.appendChild(g);
         caixa.appendChild(fila);
       })(s);
@@ -908,8 +930,7 @@ function vistaCalendari(zona, a, athleteId, cont, setmanes, fonts, sessions, rut
         if (fixada(dl))
           acc.appendChild(botoPetit('Tornar al cicle', function(){
             esb.treure[dl] = true; delete esb.tocades[dl];
-            var sr = { dies:cicleDe(fonts, w.slot) };
-            w.dies = diesDe(sr.dies);
+            w.dies = diesDe(ambPesDelPla(fonts, w.slot, cicleDe(fonts, w.slot)));
             pinta();
           }, 'Treu la programació pròpia d\'aquesta setmana i la torna a fer '+
              'seguir el cicle del pla.', C.ambre));

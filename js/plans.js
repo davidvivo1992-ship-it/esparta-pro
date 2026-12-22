@@ -477,7 +477,9 @@ function avisaQuiNoHoRebra(cont){
             (noms.length === 1 ? noms[0] + ' té' : noms.join(', ') + ' tenen') +
             ' el calendari ajustat a mà, així que ' +
             (noms.length === 1 ? 'no rebrà' : 'no rebran') +
-            ' els canvis que facis aquí. Per tornar-' +
+            ' els canvis d\'entreno que facis aquí. El pesatge sí que ' +
+            (noms.length === 1 ? 'li' : 'els') + ' arriba, menys a les setmanes ' +
+            'programades a part. Per tornar-' +
             (noms.length === 1 ? "l'hi" : "los-hi") +
             ' a enganxar a la plantilla, ves a la fitxa del pla i prem ' +
             '«Seguir la plantilla».'));
